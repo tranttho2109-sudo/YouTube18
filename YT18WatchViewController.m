@@ -263,7 +263,7 @@ static void *kYT18PlayerItemBufferCtx = &kYT18PlayerItemBufferCtx;
 @property (nonatomic, strong) UIScrollView *actionsScroll;
 @property (nonatomic, strong) UIButton *savePillBtn;
 @property (nonatomic, strong) UIButton *autoplayPillBtn;
-@property (nonatomic, strong) UIButton *copyPillBtn;
+@property (nonatomic, strong) UIButton *sharePillBtn;
 @property (nonatomic, strong) UIButton *switchServerPillBtn;
 @property (nonatomic, strong) UILabel *upNextLabel;
 
@@ -476,11 +476,11 @@ static void *kYT18PlayerItemBufferCtx = &kYT18PlayerItemBufferCtx;
 
     self.savePillBtn = [self makePillButtonWithTitle:@"L\u01b0u" icon:YT18IconBookmark action:@selector(onToggleSaveVideo)];
     self.autoplayPillBtn = [self makePillButtonWithTitle:@"T\u1ef1 ph\u00e1t" icon:YT18IconAutoplay action:@selector(onToggleAutoplay)];
-    self.copyPillBtn = [self makePillButtonWithTitle:@"Sao ch\u00e9p link" icon:YT18IconShare action:@selector(onCopyLink)];
+    self.sharePillBtn = [self makePillButtonWithTitle:@"Sao ch\u00e9p link" icon:YT18IconShare action:@selector(onCopyLink)];
     self.switchServerPillBtn = [self makePillButtonWithTitle:@"\u0110\u1ed5i server" icon:YT18IconServer action:@selector(onCycleServerTapped)];
     [self.actionsScroll addSubview:self.savePillBtn];
     [self.actionsScroll addSubview:self.autoplayPillBtn];
-    [self.actionsScroll addSubview:self.copyPillBtn];
+    [self.actionsScroll addSubview:self.sharePillBtn];
     [self.actionsScroll addSubview:self.switchServerPillBtn];
 
     self.upNextLabel = [[UILabel alloc] initWithFrame:CGRectZero];
@@ -502,7 +502,7 @@ static void *kYT18PlayerItemBufferCtx = &kYT18PlayerItemBufferCtx;
     self.serverBadgeLabel.textColor = YT18TextSecondaryColor();
     self.upNextLabel.textColor = YT18TextPrimaryColor();
 
-    NSArray *pills = [NSArray arrayWithObjects:self.savePillBtn, self.autoplayPillBtn, self.copyPillBtn, self.switchServerPillBtn, nil];
+    NSArray *pills = [NSArray arrayWithObjects:self.savePillBtn, self.autoplayPillBtn, self.sharePillBtn, self.switchServerPillBtn, nil];
     for (UIButton *b in pills) {
         b.backgroundColor = YT18ChipBgColor();
         [b setTitleColor:YT18TextPrimaryColor() forState:UIControlStateNormal];
@@ -524,7 +524,7 @@ static void *kYT18PlayerItemBufferCtx = &kYT18PlayerItemBufferCtx;
                                                 autoOn ? YT18RedColor() : YT18TextSecondaryColor(), NO)
                           forState:UIControlStateNormal];
 
-    [self.copyPillBtn setImage:YT18DrawIcon(YT18IconShare, 15.0f, YT18TextPrimaryColor(), NO) forState:UIControlStateNormal];
+    [self.sharePillBtn setImage:YT18DrawIcon(YT18IconShare, 15.0f, YT18TextPrimaryColor(), NO) forState:UIControlStateNormal];
     [self.switchServerPillBtn setImage:YT18DrawIcon(YT18IconServer, 15.0f, YT18TextPrimaryColor(), NO) forState:UIControlStateNormal];
 }
 
@@ -565,7 +565,7 @@ static void *kYT18PlayerItemBufferCtx = &kYT18PlayerItemBufferCtx;
     // Action pills row
     self.actionsScroll.frame = CGRectMake(0.0f, y, w, 36.0f);
     CGFloat px = pad;
-    NSArray *pills = [NSArray arrayWithObjects:self.savePillBtn, self.autoplayPillBtn, self.copyPillBtn, self.switchServerPillBtn, nil];
+    NSArray *pills = [NSArray arrayWithObjects:self.savePillBtn, self.autoplayPillBtn, self.sharePillBtn, self.switchServerPillBtn, nil];
     for (UIButton *b in pills) {
         [b sizeToFit];
         CGFloat bw = MAX(76.0f, b.bounds.size.width + 6.0f);
@@ -1094,9 +1094,9 @@ static void *kYT18PlayerItemBufferCtx = &kYT18PlayerItemBufferCtx;
     if (!self.currentVideo) return;
     NSString *link = [NSString stringWithFormat:@"https://youtu.be/%@", self.currentVideo.videoId];
     [UIPasteboard generalPasteboard].string = link;
-    [self.copyPillBtn setTitle:@"\u0110\u00e3 sao ch\u00e9p!" forState:UIControlStateNormal];
+    [self.sharePillBtn setTitle:@"\u0110\u00e3 sao ch\u00e9p!" forState:UIControlStateNormal];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [self.copyPillBtn setTitle:@"Sao ch\u00e9p link" forState:UIControlStateNormal];
+        [self.sharePillBtn setTitle:@"Sao ch\u00e9p link" forState:UIControlStateNormal];
     });
 }
 
