@@ -222,7 +222,7 @@
 static void *kYT18PlayerItemStatusCtx = &kYT18PlayerItemStatusCtx;
 static void *kYT18PlayerItemBufferCtx = &kYT18PlayerItemBufferCtx;
 
-@interface YT18WatchViewController () <UITableViewDataSource, UITableViewDelegate>
+@interface YT18WatchViewController () <UITableViewDataSource, UITableViewDelegate, NSURLConnectionDataDelegate>
 @property (nonatomic, strong, readwrite) YT18Video *currentVideo;
 @property (nonatomic, assign, readwrite) BOOL isPlaying;
 @property (nonatomic, assign, readwrite) BOOL isFullscreen;
@@ -233,6 +233,8 @@ static void *kYT18PlayerItemBufferCtx = &kYT18PlayerItemBufferCtx;
 @property (nonatomic, strong) AVPlayer *player;
 @property (nonatomic, strong) AVPlayerItem *currentItem;
 @property (nonatomic, strong) id timeObserver;
+@property (nonatomic, strong) NSURLConnection *probeConn;
+@property (nonatomic, assign) NSUInteger probeToken;
 
 @property (nonatomic, strong) UIView *overlayView;
 @property (nonatomic, strong) UIButton *minimizeBtn;
@@ -661,6 +663,11 @@ static void *kYT18PlayerItemBufferCtx = &kYT18PlayerItemBufferCtx;
 // Playback Engine + Auto 3-Server Fallback
 // ============================================================================
 - (void)teardownPlayerItem {
+    self.probeToken++;
+    if (self.probeConn) {
+        [self.probeConn cancel];
+        self.probeConn = nil;
+    }
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(autoHideOverlay) object:nil];
     if (self.timeObserver && self.player) {
         [self.player removeTimeObserver:self.timeObserver];
@@ -752,7 +759,19 @@ static void *kYT18PlayerItemBufferCtx = &kYT18PlayerItemBufferCtx;
     [self.spinner startAnimating];
     [self setOverlayVisibleAnimated:YES autoHide:NO];
 
-    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:streamURL options:nil];
+    // Probe stream redirect first so we catch 404s and TubeRepair's /geterrorvideo Rickroll instantly!
+    self.probeToken++;
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:streamURL
+                                                       cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                   timeoutInterval:12.0];
+    [req setValue:@"bytes=0-1" forHTTPHeaderField:@"Range"];
+    [req setValue:@"AppleCoreMedia/1.0.0.10B329 (iPhone; U; CPU OS 6_1_3 like Mac OS X)" forHTTPHeaderField:@"User-Agent"];
+    self.probeConn = [[NSURLConnection alloc] initWithRequest:req delegate:self startImmediately:YES];
+}
+
+- (void)beginAVPlaybackWithResolvedURL:(NSURL *)playURL {
+    if (!self.currentVideo || !playURL) return;
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:playURL options:nil];
     self.currentItem = [AVPlayerItem playerItemWithAsset:asset];
     [self.currentItem addObserver:self forKeyPath:@"status" options:NSKeyValueObservingOptionNew context:kYT18PlayerItemStatusCtx];
     [self.currentItem addObserver:self forKeyPath:@"loadedTimeRanges" options:NSKeyValueObservingOptionNew context:kYT18PlayerItemBufferCtx];
@@ -779,6 +798,38 @@ static void *kYT18PlayerItemBufferCtx = &kYT18PlayerItemBufferCtx;
     [self updatePlayPauseIcon];
     [self updateNowPlayingInfo];
     [self.delegate watchController:self didUpdatePlayingState:YES video:self.currentVideo];
+}
+
+- (void)connection:(NSURLConnection *)connection didReceiveResponse:(NSURLResponse *)response {
+    if (connection != self.probeConn) return;
+    [connection cancel];
+    self.probeConn = nil;
+
+    NSInteger status = 0;
+    NSString *ct = @"";
+    if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+        NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
+        status = http.statusCode;
+        NSString *rawCT = [[http allHeaderFields] objectForKey:@"Content-Type"];
+        if (rawCT) ct = [rawCT lowercaseString];
+    }
+    NSString *finalStr = response.URL ? response.URL.absoluteString : @"";
+    BOOL isRickrollError = ([finalStr rangeOfString:@"geterrorvideo" options:NSCaseInsensitiveSearch].location != NSNotFound);
+    BOOL isHTML = ([ct rangeOfString:@"text/html"].location != NSNotFound);
+
+    if ((status == 200 || status == 206) && !isRickrollError && !isHTML && response.URL) {
+        [self beginAVPlaybackWithResolvedURL:response.URL];
+    } else {
+        self.currentServerAttempt++;
+        [self startStreamWithCurrentAttempt];
+    }
+}
+
+- (void)connection:(NSURLConnection *)connection didFailWithError:(NSError *)error {
+    if (connection != self.probeConn) return;
+    self.probeConn = nil;
+    self.currentServerAttempt++;
+    [self startStreamWithCurrentAttempt];
 }
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {

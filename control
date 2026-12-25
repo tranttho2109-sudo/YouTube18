@@ -1,6 +1,6 @@
 Package: com.solidglass.youtube18
 Name: YouTube18
-Version: 1.0.0
+Version: 1.0.1
 Architecture: iphoneos-arm
 Description: Modern iOS 18 style YouTube client for iOS 6 (iPhone 4/4S/5) with TubeRepair backend, OLED dark/light themes, mini-player, background audio, Lock Screen controls, and fullscreen landscape playback.
 Maintainer: SolidGlass26
